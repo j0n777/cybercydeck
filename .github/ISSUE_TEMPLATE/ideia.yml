@@ -1,0 +1,11 @@
+name: Ideia
+description: Sugira uma tela, módulo ou melhoria
+labels: [ideia]
+body:
+  - type: textarea
+    id: ideia
+    attributes: { label: Ideia, description: O que a placa deveria mostrar ou fazer, e de onde viriam os dados. }
+    validations: { required: true }
+  - type: textarea
+    id: porque
+    attributes: { label: Por quê, description: Que problema resolve no seu dia a dia. }

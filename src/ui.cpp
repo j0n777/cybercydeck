@@ -596,7 +596,7 @@ static void drawBtc() {
   // fees as money: a typical payment (1 input, 2 outputs, SegWit) is ~141 vB
   card(8, 122, 304, 52);
   text(16, 126, "TAXA DE UM ENVIO ON-CHAIN", F_CS12, C_MUTED, C_CARD);
-  const char* lab[3] = {"~1 h", "~30 min", "próximo bloco"};
+  const char* lab[3] = {"~1 h", "~30 min", "~10 min"};
   int vals[3] = {live.feeSlow, live.feeStd, live.feeFast};
   for (int i = 0; i < 3; i++) {
     int x = 16 + i * 98;
@@ -605,7 +605,10 @@ static void drawBtc() {
     float brl = vals[i] * 141.0f * live.btcBrl / 1e8f;
     String money = live.btcBrl > 0 && vals[i] > 0 ? "R$ " + fmtNum(brl, brl < 10 ? 2 : 0) : String("—");
     text(x + 6, 143, money, F_BS13, C_INK, bg);
-    text(x + 6, 158, String(lab[i]) + " · " + vals[i] + " sat/vB", F_BM11, C_MUTED, bg);
+    String sub = String(lab[i]) + " · " + vals[i] + " sat/vB";
+    if (tw(sub, F_BM11) > 80) sub = String(lab[i]) + " · " + vals[i] + " s/vB";
+    if (tw(sub, F_BM11) > 80) sub = lab[i];
+    text(x + 6, 158, sub, F_BM11, C_MUTED, bg);
   }
 
   auto mini = [&](int x, const char* sym, float p, float c) {
@@ -659,9 +662,9 @@ static void drawClima() {
     for (int i = 1; i <= 3; i++) {
       int x0 = 8 + (i - 1) * 104;
       card(x0, 184, 96, 32);
-      text(x0 + 7, 192, live.dDay[i], F_BS13, C_INK, C_CARD);
-      iconWeather(x0 + 36, 190, 20, live.dCode[i]);
-      text(x0 + 90, 193, fmtNum(live.dMax[i], 0) + "°/" + fmtNum(live.dMin[i], 0) + "°", F_BM11, C_INK, C_CARD, 2);
+      iconWeather(x0 + 5, 190, 20, live.dCode[i]);
+      text(x0 + 32, 187, live.dDay[i], F_BM11, C_MUTED, C_CARD);
+      text(x0 + 32, 199, fmtNum(live.dMax[i], 0) + "°/" + fmtNum(live.dMin[i], 0) + "°", F_BS13, C_INK, C_CARD);
     }
   } else {
     text(160, 66, wifiUp ? (cfg.city.length() ? "carregando…" : "localizando pelo IP…") : "sem Wi-Fi", F_BS16, C_MUTED, C_CARD, 1);
@@ -756,7 +759,7 @@ static void drawAgente() {
 static void drawJogos() {
   header("JOGOS");
   const char* n[4] = {"Tanques", "2048", "Pong", "Mais"};
-  const char* d[4] = {"Artilharia contra a placa", "em breve", "em breve", "em breve"};
+  const char* d[4] = {"Artilharia por turno", "em breve", "em breve", "em breve"};
   for (int i = 0; i < 4; i++) {
     int x = 8 + (i % 2) * 156, y = 32 + (i / 2) * 78;
     bool live_ = i == 0;
@@ -1185,8 +1188,13 @@ static void drawMaq() {
               : live.iaTokens >= 0 ? fmtNum(live.iaTokens, 0) + " tokens" : String("");
     text(302, y + 8, tk, F_BM11, C_WHITE, C_INK, 2);
     String pm;
-    for (int i = 0; i < live.iaN && i < 3; i++) pm += (i ? " · " : "") + live.iaNome[i] + " $" + fmtNum(live.iaC[i], 0);
-    text(302, y + 26, pm, fit(pm, 150, F_BM11, F_BM11), C_PEACH, C_INK, 2);
+    int room = 302 - (18 + tw(live.iaCusto >= 0 ? "US$ " + fmtNum(live.iaCusto, 2) : String("—"), F_CB24) + 12);
+    for (int i = 0; i < live.iaN && i < 3; i++) {
+      String nx = pm + (i ? " · " : "") + live.iaNome[i] + " $" + fmtNum(live.iaC[i], 0);
+      if (tw(nx, F_BM11) > room) break;
+      pm = nx;
+    }
+    text(302, y + 26, pm, F_BM11, C_PEACH, C_INK, 2);
     text(302, y + 44, "preço de API, não a fatura", F_BM11, C_MUTED, C_INK, 2);
   }
   plFoot();
@@ -1735,7 +1743,7 @@ static void drawRadio() {
     condChip(225, y, live.rdBand[1][i]);
   }
   card(8, 174, 304, 48);
-  text(18, 178, "ISS · PRÓXIMA PASSAGEM", F_CS12, C_MUTED, C_CARD);
+  text(18, 178, "PASSAGEM DA ISS", F_CS12, C_MUTED, C_CARD);
   time_t now; time(&now);
   if (live.issOk) {
     String when;
@@ -1748,7 +1756,7 @@ static void drawRadio() {
     }
     text(18, 194, when, F_BS16, C_INK, C_CARD);
     String det = "máx " + String(live.issMaxEl) + "° · " + String((live.issLos - live.issAos) / 60) + " min · " + compass(live.issAzAos) + " → " + compass(live.issAzLos);
-    text(302, 197, det, F_BM11, C_MUTED, C_CARD, 2);
+    text(302, 179, det, F_BM11, C_MUTED, C_CARD, 2);
   } else text(18, 194, live.rdErr.length() ? live.rdErr : "calculando…", F_BM13, C_MUTED, C_CARD);
   String foot = "N0NBH/hamqsl.com · CelesTrak";
   if (live.rdAt) foot += " · " + ago(live.rdAt);
@@ -1788,7 +1796,7 @@ static void drawApagao() {
     if (live.dkMsgN) text(172, 206, clip(live.dkMsgDe[0] + ": " + live.dkMsgTxt[0], 132, F_BM11), F_BM11, C_INK, C_CARD);
   } else {
     lastRow(172, 104, "Wi-Fi", wifiUp ? clip(WiFi.SSID(), 132, F_BS13) : String("desconectado"), 0);
-    lastRow(172, 136, "Pi-hole (rede local)", live.phOk ? fmtNum(live.phPct, 1) + "% bloqueado" : String("—"), live.phAt);
+    lastRow(172, 136, "Pi-hole", live.phOk ? fmtNum(live.phPct, 1) + "% bloqueado" : String("—"), live.phAt);
     lastRow(172, 168, "Aprovações", hermes.promptId.length() ? String("1 pendente") : String("nenhuma"), 0);
     wrap(172, 200, 132, "Ligue o deck para mesh, GPS e 4G", F_BM11, C_MUTED, C_CARD, 13, 2);
   }

@@ -10,7 +10,7 @@ e desliga o modo (a placa reinicia com os dados reais).
 import io, os, sys, time, urllib.request
 from PIL import Image
 
-TELAS = ["home", "btc", "clima", "maquinas", "agenda", "radio", "apps", "tanques", "ssh", "apagao"]
+TELAS = ["home", "btc", "clima", "pihole", "agenda", "noticias", "maquinas", "radio", "ssh", "tanques", "apagao"]
 
 def get(ip, path, timeout=20):
     with urllib.request.urlopen(f"http://{ip}{path}", timeout=timeout) as r:

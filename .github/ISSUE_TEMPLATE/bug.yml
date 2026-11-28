@@ -1,0 +1,18 @@
+name: Problema
+description: Algo não funciona como deveria
+labels: [bug]
+body:
+  - type: input
+    id: versao
+    attributes: { label: Versão do firmware, description: "Config › linha da versão, ou http://<ip>/status", placeholder: "0.4.0" }
+    validations: { required: true }
+  - type: textarea
+    id: oque
+    attributes: { label: O que aconteceu, description: O que você fez, o que esperava e o que viu. }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes: { label: Log, description: "Cole o conteúdo de http://<ip-da-placa>/log (não contém senhas).", render: text }
+  - type: input
+    id: placa
+    attributes: { label: Placa, placeholder: "ESP32-2432S028R (1 USB) / 2 USB" }

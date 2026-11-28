@@ -41,24 +41,10 @@ A mesma placa funciona de dois jeitos:
 
 ```mermaid
 flowchart LR
-  subgraph Internet
-    A[CoinGecko · mempool.space · Open-Meteo] 
-    B[Google Agenda .ics · links RSS]
-    C[GitHub Releases]
-  end
-  subgraph Rede local
-    D[Pi-hole v6] 
-    E[Home Assistant]
-    F[n8n · feed]
-    G[Hermes Agent]
-  end
-  subgraph Deck
-    H[Orange Pi Zero 2W · deckd<br/>bateria · 4G · GPS · Meshtastic]
-  end
-  A & B & C -->|HTTPS| CYD((CYD<br/>CyberCYDeck))
-  D & E & F -->|HTTP| CYD
-  G -->|WebSocket| CYD
-  H -->|USB serial| CYD
+  I["Internet<br/>Bitcoin · clima · iCal · RSS"] -->|HTTPS| CYD(("CYD"))
+  L["Rede local<br/>Pi-hole · Home Assistant · n8n"] -->|HTTP| CYD
+  H["Hermes Agent"] -->|WebSocket| CYD
+  D["Deck · Orange Pi<br/>bateria · 4G · GPS · mesh"] -->|USB| CYD
 ```
 
 > **Estado:** painel, agenda iCal e Pi-hole testados numa CYD real; manchetes RSS e terminal SSH em teste na 0.4.0.

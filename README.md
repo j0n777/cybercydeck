@@ -37,15 +37,8 @@ A mesma placa funciona de dois jeitos:
 |---|---|---|
 | **Para quê** | informação do dia a dia sem pegar o celular | status do deck portátil, mesmo sem internet |
 | **Mostra** | relógio, Bitcoin, clima, agenda, manchetes, seguidores, Pi-hole, Home Assistant, máquinas, agente de IA, rádio | bateria, CPU/RAM/temperatura, Wi-Fi, 4G, GPS, mensagens Meshtastic |
-| **Fonte** | APIs públicas, seus links (iCal, RSS) e serviços da sua rede | `deckd` no Orange Pi / Raspberry Pi pela serial |
+| **Fonte** | APIs públicas (HTTPS), seus links iCal e RSS, serviços da rede local (Pi-hole, Home Assistant, n8n) e o Hermes (WebSocket) | `deckd` no Orange Pi / Raspberry Pi pela serial USB |
 
-```mermaid
-flowchart LR
-  I["Internet<br/>Bitcoin · clima · iCal · RSS"] -->|HTTPS| CYD(("CYD"))
-  L["Rede local<br/>Pi-hole · Home Assistant · n8n"] -->|HTTP| CYD
-  H["Hermes Agent"] -->|WebSocket| CYD
-  D["Deck · Orange Pi<br/>bateria · 4G · GPS · mesh"] -->|USB| CYD
-```
 
 > **Estado:** painel, agenda iCal e Pi-hole testados numa CYD real; manchetes RSS e terminal SSH em teste na 0.4.0.
 > O lado do deck (`deckd` no Orange Pi Zero 2W) ainda não foi testado em hardware real.

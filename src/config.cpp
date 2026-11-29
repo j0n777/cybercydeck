@@ -23,6 +23,7 @@ void configLoad() {
   cfg.feedToken = gs("feedtok");
   cfg.icalUrl = gs("ical");
   cfg.rssUrls = gs("rss");
+  cfg.atUrl = gs("atl"); cfg.atToken = gs("atltok");
   cfg.alertBeep = prefs.getBool("abeep", false);
   cfg.nightDim = prefs.getBool("night", true);
   cfg.haUrl = gs("haurl"); cfg.haToken = gs("hatok");
@@ -52,7 +53,7 @@ void configLoad() {
   cfg.calAy = prefs.getFloat("calay", 0); cfg.calBy = prefs.getFloat("calby", 0);
   prefs.end();
   if (migrate) {
-    // 0.3: new modules on; IR and Mesh off until the hardware exists
+    // 0.3: new modules on; Mesh off until the hardware exists (bit 64, once IR, is now the shortcuts deck)
     cfg.mods |= (M_AGENDA | M_NEWS | M_MAQ);
     cfg.mods &= ~(M_IR | M_MESH);
     configSave();
@@ -83,6 +84,7 @@ void configSave() {
   prefs.putString("feedtok", cfg.feedToken);
   prefs.putString("ical", cfg.icalUrl);
   prefs.putString("rss", cfg.rssUrls);
+  prefs.putString("atl", cfg.atUrl); prefs.putString("atltok", cfg.atToken);
   prefs.putBool("abeep", cfg.alertBeep);
   prefs.putBool("night", cfg.nightDim);
   prefs.putString("haurl", cfg.haUrl); prefs.putString("hatok", cfg.haToken);

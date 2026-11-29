@@ -5,3 +5,6 @@ __pycache__/
 *.ini
 !platformio.ini
 !host/deckd.ini.example
+
+# shortcuts deck: your own buttons
+host/atalhos.json

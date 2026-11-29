@@ -3,7 +3,7 @@
 #include "board.h"
 #include "vt.h"
 
-#define FW_VERSION "0.4.1"
+#define FW_VERSION "0.5.0"
 #define UPDATE_REPO "j0n777/cybercydeck"   // GitHub releases the board updates from (change it in a fork)
 #define PROJECT_NAME "CyberCYDeck"
 #define AP_SSID "CyberCYDeck"
@@ -23,6 +23,7 @@ struct Config {
   String feedToken;           // sent as "Authorization: Bearer <token>" to the feed
   String icalUrl;             // calendar .ics link (Google: "secret address in iCal format"); replaces the feed agenda
   String rssUrls;             // up to 3 RSS/Atom links, one per line: headlines without a feed server
+  String atUrl, atToken;      // shortcuts deck: host/atalhos.py on a computer (http://ip:8787) and its token
   bool alertBeep = false;     // beep on alerts (never at night)
   bool nightDim = true;       // dim the backlight from 23h to 7h
   String haUrl, haToken;
@@ -45,7 +46,7 @@ struct Config {
 };
 extern Config cfg;
 // modules that can be switched on/off (Config > Módulos or the web form)
-enum { M_BTC = 1, M_CLIMA = 2, M_REDES = 4, M_CASA = 8, M_AGENTE = 16, M_JOGOS = 32, M_IR = 64, M_MESH = 128, M_PIHOLE = 256,
+enum { M_BTC = 1, M_CLIMA = 2, M_REDES = 4, M_CASA = 8, M_AGENTE = 16, M_JOGOS = 32, M_IR = 64, M_ATALHOS = 64, M_MESH = 128, M_PIHOLE = 256,
        M_AGENDA = 512, M_NEWS = 1024, M_MAQ = 2048, M_COUNT = 12 };
 #define MOD_ON(m) ((cfg.mods & (m)) != 0)
 void configLoad();
@@ -81,6 +82,9 @@ struct LiveData {
   bool icOk = false; uint32_t icAt = 0; String icErr;   // agenda read from the iCal link
   int nwN = 0; String nwT[5], nwF[5];
   bool rssOk = false; uint32_t rssAt = 0; String rssErr;          // headlines read from RSS links
+  // shortcuts deck (host/atalhos.py): buttons, the computer's name, the last press result
+  int atN = 0; String atId[18], atNome[18]; uint8_t atCor[18]; String atHost, atErr; bool atOk = false;
+  int atBusy = -1; String atMsg; bool atMsgOk = false; uint32_t atMsgAt = 0;
   int phTopN = 0; String phTop[5]; long phTopC[5] = {0};          // Pi-hole: most blocked domains today
   int mqN = 0; String mqNome[5]; int mqCpu[5] = {0}, mqRam[5] = {0}, mqTemp[5] = {0}, mqDisk[5] = {0}; uint32_t mqAge[5] = {0}; bool mqOn[5] = {false};
   float iaCusto = -1; double iaTokens = -1; int iaN = 0; String iaNome[4]; float iaC[4] = {0};
@@ -179,6 +183,8 @@ void netLoop();              // runs in its own task
 void portalLoop();           // runs in the UI task
 void netRequestHaToggle(int i);
 void netRequestRefresh();
+void netRequestAtalhos();
+void netPressAtalho(int i);
 void netRequestPlaca();
 // on-device Wi-Fi setup (Config › Wi-Fi)
 struct WifiNet { String ssid; int rssi; bool open; };

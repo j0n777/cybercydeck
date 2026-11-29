@@ -36,7 +36,7 @@ A mesma placa funciona de dois jeitos:
 | | Painel de mesa (Wi-Fi) | Tela de cyberdeck (USB) |
 |---|---|---|
 | **Para quê** | informação do dia a dia sem pegar o celular | status do deck portátil, mesmo sem internet |
-| **Mostra** | relógio, Bitcoin, clima, agenda, manchetes, seguidores, Pi-hole, Home Assistant, máquinas, agente de IA, rádio | bateria, CPU/RAM/temperatura, Wi-Fi, 4G, GPS, mensagens Meshtastic |
+| **Mostra** | relógio, Bitcoin, clima, agenda, manchetes, seguidores, Pi-hole, Home Assistant, máquinas, agente de IA, rádio, atalhos para o computador | bateria, CPU/RAM/temperatura, Wi-Fi, 4G, GPS, mensagens Meshtastic |
 | **Fonte** | APIs públicas (HTTPS), seus links iCal e RSS, serviços da rede local (Pi-hole, Home Assistant, n8n) e o Hermes (WebSocket) | `deckd` no Orange Pi / Raspberry Pi pela serial USB |
 
 
@@ -71,6 +71,7 @@ A mesma placa funciona de dois jeitos:
 | **Agente** | estado, cartões e aprovações do Hermes | Hermes Gadget |
 | **Rádio** | propagação HF e próxima passagem da ISS | nada |
 | **Terminal** | SSH de verdade com teclado na tela | um servidor SSH |
+| **Atalhos** | seu "stream deck": abre apps, Spotify, grava no OBS, atalhos de teclado, webhooks | `host/atalhos.py` no computador |
 | **Jogos** | Tanques (artilharia por turno) | nada |
 | **Modo apagão** | últimos dados conhecidos quando a internet cai | nada |
 | **Deck / Mesh** | bateria, sistema, 4G, GPS, Meshtastic | `deckd` no host |
@@ -176,6 +177,22 @@ Formato da linha enviada: [`docs/deck-protocol.md`](docs/deck-protocol.md).
 </details>
 
 <details>
+<summary><b>Atalhos (stream deck)</b></summary>
+
+Rode `python3 host/atalhos.py` no computador (Mac, Windows ou Linux, sem instalar nada), cole o endereço e o token no
+portal, e edite os botões em `host/atalhos.json` — à mão ou pedindo para o seu agente de IA. Tudo em
+[`docs/atalhos.md`](docs/atalhos.md).
+</details>
+
+<details>
+<summary><b>Alto-falante</b></summary>
+
+A CYD tem um amplificador (SC8002B) no GPIO26 e um conector de 2 pinos (JST 1,25 mm, marcado SPEAK) para um
+alto-falante pequeno de 8 Ω. Com ele ligado, a placa apita nos avisos (portal: "Bipe nos avisos") e quando o agente
+chama a ação `beep`.
+</details>
+
+<details>
 <summary><b>Controle IR</b></summary>
 
 Ainda não implementado: veja [`docs/controle-ir.md`](docs/controle-ir.md).
@@ -223,12 +240,13 @@ Capturas de tela pela rede, com dados de exemplo: `python3 tools/capturas.py <ip
 | Pasta | O quê |
 |---|---|
 | `src/` | firmware PlatformIO da CYD |
-| `host/` | `deckd.py` (serviço do deck), `deckd.ini.example`, `deckd.service`, `install.sh` |
+| `host/` | `atalhos.py` (stream deck), `sinal.py` (máquinas), `deckd.py` (serviço do deck), `deckd.ini.example`, `deckd.service`, `install.sh` |
 | `docs/deck-protocol.md` | formato da linha `deck {json}` |
 | `docs/feed.md` | JSON do feed (agenda, manchetes, máquinas, uso de IA) e dos seguidores |
 | `docs/hardware.md` | lista de peças do cyberdeck e observações |
 | `docs/hermes.md` | como parear a tela Agente com o Hermes |
 | `docs/controle-ir.md` | Controle IR: o que falta e o hardware |
+| `docs/atalhos.md` | Atalhos (stream deck): botões, tipos de ação, OBS, para o seu agente |
 | `n8n/` | workflow do feed (máquinas, uso de IA) para importar no n8n |
 | `site/` | página de gravação pelo navegador (publicada no GitHub Pages) |
 | `tests/` | testes dos leitores de iCal e RSS e do terminal; rodam no computador e no GitHub Actions |

@@ -579,7 +579,7 @@ static void handleRoot() {
   }
   h += F("<h2>MÓDULOS <small>(desmarque o que não usa)</small></h2><div class=mods>");
   {
-    const char* mn[M_COUNT] = {"Bitcoin", "Clima", "Seguidores", "Casa", "Agente", "Jogos", "Controle IR", "Mesh", "Pi-hole", "Agenda", "Notícias", "Máquinas"};
+    const char* mn[M_COUNT] = {"Bitcoin", "Clima", "Seguidores", "Casa", "Agente", "Jogos", "Atalhos", "Mesh", "Pi-hole", "Agenda", "Notícias", "Máquinas"};
     for (int i = 0; i < M_COUNT; i++)
       h += String("<label class=chk><input type=checkbox name=m") + i + ((cfg.mods >> i) & 1 ? " checked" : "") + "> " + mn[i] + "</label>";
     h += "<input type=hidden name=mods_form value=1></div>";
@@ -601,6 +601,9 @@ static void handleRoot() {
          "<label for=rss>Links RSS</label><textarea id=rss name=rss rows=3 style='width:100%;box-sizing:border-box;font:14px ui-monospace,monospace' "
          "placeholder='https://g1.globo.com/rss/g1/tecnologia/&#10;https://www.livecoins.com.br/feed/'>");
   h += esc(cfg.rssUrls) + "</textarea>";
+  h += F("<h2>ATALHOS <small>(o \"stream deck\": rode host/atalhos.py no computador)</small></h2>");
+  h += field("atl", "Endereço do atalhos.py", cfg.atUrl, "url", "http://192.168.0.20:8787");
+  h += secretField("atltok", "Token do atalhos.py (aparece no terminal dele)", cfg.atToken.length() > 0, "obrigatório");
   h += F("<h2>SEGUIDORES</h2>");
   h += field("n8n", "URL dos seguidores (JSON: total, instagram, youtube…)", cfg.n8nUrl, "url", "https://seu-servidor/seguidores.json");
   h += F("<h2>PI-HOLE</h2>");
@@ -650,6 +653,7 @@ static void handleSave() {
   take("phurl", cfg.phUrl); takeSecret("phpass", cfg.phPass);
   if (server.hasArg("fwinst")) netRequestFwInstall();
   take("nome", cfg.nome); take("feed", cfg.feedUrl); takeSecret("feedtok", cfg.feedToken);
+  take("atl", cfg.atUrl); takeSecret("atltok", cfg.atToken);
   takeSecret("ical", cfg.icalUrl); if (server.hasArg("icalclr")) cfg.icalUrl = "";
   if (server.hasArg("rss")) { String r = server.arg("rss"); r.trim(); if (r != cfg.rssUrls) { cfg.rssUrls = r; netRequestRefresh(); } }
   if (server.hasArg("opts_form")) { cfg.nightDim = server.hasArg("night"); cfg.alertBeep = server.hasArg("abeep"); }
@@ -984,6 +988,61 @@ static void fetchRss() {
   unlock();
 }
 
+// ---------- shortcuts deck: host/atalhos.py on a computer of the LAN ----------
+static volatile bool atListReq = false;
+static volatile int atPressReq = -1;
+void netRequestAtalhos() { atListReq = true; }
+void netPressAtalho(int i) { atPressReq = i; }
+static const char* AT_CORES[] = {"cinza", "verde", "laranja", "azul", "vermelho", "amarelo", "roxo", "rosa"};
+static int atCall(const char* method, const String& path, String& body) {
+  String base = cfg.atUrl; while (base.endsWith("/")) base.remove(base.length() - 1);
+  HTTPClient http; WiFiClient c;
+  if (!http.begin(c, base + path)) return -1;
+  http.setTimeout(6000);
+  http.addHeader("X-Token", cfg.atToken);
+  int code = !strcmp(method, "POST") ? http.POST("") : http.GET();
+  if (code > 0) body = http.getString();
+  http.end();
+  return code;
+}
+static void fetchAtalhos() {
+  String b; int code = atCall("GET", "/botoes", b);
+  JsonDocument d;
+  lock();
+  if (code == 200 && !deserializeJson(d, b)) {
+    live.atN = 0;
+    for (JsonObject o : d["botoes"].as<JsonArray>()) {
+      if (live.atN >= 18) break;
+      int k = live.atN++;
+      live.atId[k] = String((const char*)(o["id"] | ""));
+      live.atNome[k] = String((const char*)(o["nome"] | ""));
+      String c = o["cor"] | "cinza"; live.atCor[k] = 0;
+      for (int j = 0; j < 8; j++) if (c == AT_CORES[j]) live.atCor[k] = j;
+    }
+    live.atHost = String((const char*)(d["nome"] | ""));
+    live.atErr = String((const char*)(d["erro"] | ""));
+    live.atOk = true;
+  } else {
+    live.atOk = false;
+    live.atErr = code == 401 ? "token errado (veja o terminal do atalhos.py)" : code < 0 ? "computador não responde" : "resposta " + String(code);
+  }
+  unlock();
+  logf("[net] atalhos %d, %d botões\n", code, live.atN);
+}
+static void pressAtalho(int i) {
+  if (i < 0 || i >= live.atN) return;
+  String b, id = live.atId[i]; String q;
+  for (char ch : id) { if (isalnum(ch) || ch == '-' || ch == '_' || ch == '.') q += ch; else { char e[4]; snprintf(e, 4, "%%%02X", (uint8_t)ch); q += e; } }
+  int code = atCall("POST", "/apertar?id=" + q, b);
+  JsonDocument d;
+  bool ok = code == 200 && !deserializeJson(d, b) && (d["ok"] | false);
+  lock();
+  live.atBusy = -1; live.atMsgOk = ok; live.atMsgAt = millis();
+  live.atMsg = ok ? live.atNome[i] + ": feito" : code == 200 ? String((const char*)(d["erro"] | "falhou")) : code == 401 ? String("token errado") : String("computador não responde");
+  unlock();
+  logf("[net] atalho %s -> %d %s\n", id.c_str(), code, ok ? "ok" : live.atMsg.c_str());
+}
+
 // ---------- updates from the GitHub releases ----------
 // The board asks the GitHub API for the latest release of UPDATE_REPO, downloads its
 // cybercydeck-<version>-ota.bin over HTTPS, checks it against the release's SHA256SUMS.txt while
@@ -1203,6 +1262,8 @@ static void netTask(void*) {
       if (placaReq) { placaReq = false; if (now - lastPl > 60000UL) lastPl = 0; }
       // one fetch per loop pass, so the idle task (and its watchdog) gets CPU between TLS handshakes
       if (fwInstallReq) { fwInstallReq = false; fwInstall(); }
+      else if (atPressReq >= 0 && cfg.atUrl.length()) { int i = atPressReq; atPressReq = -1; pressAtalho(i); uiRequestRedraw(); }
+      else if (atListReq && cfg.atUrl.length()) { atListReq = false; fetchAtalhos(); uiRequestRedraw(); }
       else if (haToggleReq >= 0) { int i = haToggleReq; haToggleReq = -1; haToggle(i); uiRequestRedraw(); }
       else if (MOD_ON(M_BTC) && (!lastBtc || now - lastBtc > (uint32_t)cfg.btcEvery * 1000)) { fetchBtc(); lastBtc = millis(); uiRequestRedraw(); }
       else if (((MOD_ON(M_AGENDA) && !cfg.icalUrl.length()) || (MOD_ON(M_NEWS) && !cfg.rssUrls.length()) || MOD_ON(M_MAQ)) && cfg.feedUrl.length() && (!lastPl || now - lastPl > 5UL * 60 * 1000)) { fetchPlaca(); lastPl = millis(); uiRequestRedraw(); }

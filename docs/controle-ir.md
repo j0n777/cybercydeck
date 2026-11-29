@@ -1,6 +1,7 @@
 # Controle IR (em espera)
 
-A tela **Controle IR** existe só como desenho: **o firmware ainda não emite infravermelho**. O módulo vem desligado.
+**O firmware ainda não emite infravermelho.** Desde a 0.5 a vaga do módulo virou a tela **Atalhos** (o stream deck, veja
+[`atalhos.md`](atalhos.md)); o IR volta quando houver espaço.
 Fica em espera porque:
 
 - a CYD não tem LED IR: precisa montar um pequeno circuito no conector **CN1** (GPIO27, 3,3 V, GND);

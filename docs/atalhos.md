@@ -22,9 +22,14 @@ Na primeira vez ele cria `host/atalhos.json` com botões de exemplo e mostra:
 ```
 O token fica em `~/.config/cybercydeck/atalhos-token` (só o seu usuário lê). Para ver de novo: `--mostrar-token`.
 
+**Windows:** instale o Python pelo [python.org](https://www.python.org/downloads/) (marque "Add python.exe to PATH") e rode
+`py host\atalhos.py`. Na primeira vez o Firewall do Windows pergunta: libere só em **redes privadas**. Para `teclas`
+e `midia`: `py -m pip install pynput`. O arquivo de exemplo já vem com caminhos do Windows (Spotify por `spotify:`,
+OBS em `%ProgramFiles%\obs-studio\bin\64bit\obs64.exe`, recorte de tela com `win+shift+s`).
+
 **Mac:** na primeira vez que um botão usar `teclas` ou `midia`, o macOS pede permissão de Acessibilidade/Automação
 para o Terminal: aceite em Ajustes › Privacidade e Segurança.
-**Windows/Linux:** `teclas` e `midia` usam o pacote `pynput` (`pip install pynput`).
+**Linux:** `teclas` e `midia` usam o pacote `pynput` (`pip install pynput`).
 
 ## 2. Na placa
 Ligue o módulo **Atalhos** em Config › Módulos. Em Config › Pelo celular, seção **Atalhos**, cole o endereço e o token.
@@ -48,7 +53,7 @@ Ligue o módulo **Atalhos** em Config › Módulos. Em Config › Pelo celular, 
 
 | `tipo` | Campos | O que faz |
 |---|---|---|
-| `abrir` | `app` | abre um aplicativo (`"Spotify"`, `"OBS"`, `"Visual Studio Code"`; no Windows/Linux, o executável) |
+| `abrir` | `app` | abre um aplicativo. Mac: o nome (`"Spotify"`). Windows: o caminho do `.exe` (aceita `%ProgramFiles%`; o programa abre a partir da pasta dele, como o OBS exige) ou um link registrado (`"spotify:"`). Linux: o comando |
 | `url` | `url` | abre o link no navegador padrão |
 | `comando` | `cmd` | roda um comando no terminal, como o seu usuário (ex.: `"say pronto"`, um script seu) |
 | `teclas` | `teclas` | aperta um atalho: `"cmd+shift+4"`, `"ctrl+alt+t"`, `"f5"` |

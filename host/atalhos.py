@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """atalhos — o "stream deck" da CyberCYDeck: a placa mostra os botões, este programa executa no computador.
 
-Roda no Mac, Windows e Linux só com Python 3.8+ (sem instalar nada). Os botões ficam num arquivo JSON
+Roda no Mac, Windows e Linux só com Python 3.8+ (no Windows: py host\atalhos.py; para teclas e mídia, py -m pip install pynput). Os botões ficam num arquivo JSON
 (atalhos.json) que você — ou o seu agente de IA — edita; o programa relê o arquivo sozinho.
 
   python3 atalhos.py                 # usa ./atalhos.json (cria um de exemplo na primeira vez)
@@ -29,6 +29,21 @@ SISTEMA = platform.system()          # Darwin, Windows, Linux
 AQUI = Path(__file__).resolve().parent
 CONFIG_DIR = Path.home() / ".config" / "cybercydeck"
 CORES = {"verde", "laranja", "azul", "roxo", "vermelho", "amarelo", "cinza", "rosa"}
+
+EXEMPLO_WIN = {
+    "obs": {"host": "127.0.0.1", "porta": 4455, "senha": ""},
+    "botoes": [
+        {"id": "spotify", "nome": "Spotify", "cor": "verde", "acao": {"tipo": "abrir", "app": "spotify:"}},
+        {"id": "play", "nome": "Tocar/pausar", "cor": "verde", "acao": {"tipo": "midia", "acao": "tocar"}},
+        {"id": "proxima", "nome": "Próxima", "cor": "verde", "acao": {"tipo": "midia", "acao": "proxima"}},
+        {"id": "obs", "nome": "OBS", "cor": "roxo", "acao": {"tipo": "abrir", "app": "%ProgramFiles%\\obs-studio\\bin\\64bit\\obs64.exe"}},
+        {"id": "gravar", "nome": "Gravar", "cor": "vermelho", "acao": {"tipo": "obs", "acao": "gravar"}},
+        {"id": "cena-cam", "nome": "Câmera", "cor": "roxo", "acao": {"tipo": "obs", "acao": "cena", "cena": "Câmera"}},
+        {"id": "mudo", "nome": "Microfone", "cor": "laranja", "acao": {"tipo": "obs", "acao": "mudo", "fonte": "Mic/Aux"}},
+        {"id": "github", "nome": "GitHub", "cor": "cinza", "acao": {"tipo": "url", "url": "https://github.com"}},
+        {"id": "print", "nome": "Recorte", "cor": "azul", "acao": {"tipo": "teclas", "teclas": "win+shift+s"}},
+    ],
+}
 
 EXEMPLO = {
     "obs": {"host": "127.0.0.1", "porta": 4455, "senha": ""},
@@ -101,9 +116,9 @@ class Atalhos:
 
 # ---------------------------------------------------------------- ações
 
-def rodar(args, shell=False):
+def rodar(args, shell=False, cwd=None):
     """Dispara e não espera (abrir app, comando longo). Devolve erro só se não conseguiu iniciar."""
-    kw = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL, "shell": shell}
+    kw = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL, "shell": shell, "cwd": cwd}
     if SISTEMA == "Windows":
         kw["creationflags"] = 0x00000008 | 0x00000200      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
@@ -126,7 +141,13 @@ def acao_abrir(a):
         if r.returncode != 0:
             raise RuntimeError(f"não achei o app {app}")
     elif SISTEMA == "Windows":
-        rodar(f'start "" "{app}"', shell=True)
+        exe = os.path.expandvars(app)
+        if exe.lower().endswith(".exe") and os.path.isfile(exe):
+            rodar([exe], cwd=os.path.dirname(exe))      # o OBS (e outros) só abrem a partir da própria pasta
+        elif exe.lower().endswith(".exe") and os.sep in exe:
+            raise RuntimeError(f"não achei {exe}")
+        else:
+            rodar(f'start "" "{exe}"', shell=True)       # nome registrado no Windows ou link como spotify:
     else:
         rodar(shlex.split(app))
 
@@ -433,7 +454,7 @@ def main():
 
     caminho = Path(a.arquivo).expanduser()
     if not caminho.exists():
-        caminho.write_text(json.dumps(EXEMPLO, ensure_ascii=False, indent=2), encoding="utf-8")
+        caminho.write_text(json.dumps(EXEMPLO_WIN if SISTEMA == "Windows" else EXEMPLO, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"[atalhos] criei {caminho} com botões de exemplo: edite à vontade")
     at = Atalhos(caminho)
     at.carregar()

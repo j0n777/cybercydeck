@@ -358,7 +358,7 @@ static void homeLayout() {
 }
 static String dockLabel(int s) {
   switch (s) {
-    case S_CASA: return "Casa"; case S_JOGOS: return "Jogos"; case S_IR: return "Controle";
+    case S_CASA: return "Casa"; case S_JOGOS: return "Jogos"; case S_IR: return "Atalhos";
     case S_MESH: return "Mesh"; case S_PIHOLE: return "Pi-hole"; case S_AGENTE: return "Agente";
     case S_DECK: return "Deck"; case S_NEWS: return "Notícias"; case S_MAQ: return "Máquinas"; case S_APPS: return "Mais";
     case S_AGENDA: return "Agenda"; case S_BTC: return "Bitcoin"; case S_CLIMA: return "Clima"; case S_REDES: return "Seguidores";
@@ -1031,25 +1031,73 @@ static void sshTap(int x, int y) {
   redraw = true;
 }
 
-static int irDev = 0;
-static void drawIr() {
-  header("CONTROLE REMOTO");
-  const char* devs[3] = {"TV da sala", "Ar", "Som"};
-  for (int i = 0; i < 3; i++) {
-    int x = 8 + i * 102;
-    bool on = i == irDev;
-    rrect(x, 32, 96, 28, 5, on ? C_INK : C_CARD, on ? C_INK : C_LINE);
-    text(x + 48, 38, devs[i], F_BS13, on ? C_WHITE : C_INK, on ? C_INK : C_CARD, 1);
+// shortcuts deck: buttons come from host/atalhos.py on a computer; a tap runs the action there
+static int atPage = 0;
+static const int AT_PER = 9;
+static uint16_t atColor(int k) {
+  switch (k) {
+    case 1: return C_GREEN; case 2: return C_OR; case 3: return C_BLUE; case 4: return C_RED; case 5: return C_WARN;
+    case 6: return 0x897B;            // purple
+    case 7: return 0xEB3A;            // pink
+    default: return C_CARD;
   }
-  const char* keys[8] = {"Liga", "Vol +", "Canal +", "Mudo", "Fonte", "Vol −", "Canal −", "OK"};
-  for (int i = 0; i < 8; i++) {
-    int x = 8 + (i % 4) * 77, y = 66 + (i / 4) * 54;
-    rrect(x, y, 71, 48, 6, i == 0 ? C_OR : C_CARD, i == 0 ? C_OR : C_LINE);
-    text(x + 35, y + 16, keys[i], F_BS13, C_INK, i == 0 ? C_OR : C_CARD, 1);
+}
+static uint16_t onColor(uint16_t c) {      // black or white text, whichever reads better
+  int r = (c >> 11) << 3, g = ((c >> 5) & 63) << 2, b = (c & 31) << 3;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? 0x0000 : 0xFFFF;
+}
+static void drawAtalhos() {
+  header("ATALHOS");
+  if (!cfg.atUrl.length()) {
+    card(8, 32, 304, 150);
+    text(18, 42, "Seu stream deck", F_BS16, C_INK, C_CARD);
+    wrap(18, 66, 284, "Rode o atalhos.py (pasta host/ do projeto) no computador e cole o endereço e o token em Config › Pelo celular. Os botões são um arquivo JSON que você ou o seu agente editam.", F_BM13, C_MUTED, C_CARD, 17, 6);
+    text(8, 222, "abre apps, Spotify, OBS, atalhos de teclado, webhooks", F_BM11, C_MUTED, C_BG);
+    return;
   }
-  card(8, 178, 304, 30);
-  text(18, 185, "LED IR não instalado ainda", F_BS13, C_ORT, C_CARD);
-  text(8, 220, "Em breve: o envio de IR ainda não está no firmware", F_BM11, C_MUTED, C_BG);
+  int pages = max(1, (live.atN + AT_PER - 1) / AT_PER);
+  if (atPage >= pages) atPage = 0;
+  if (!live.atN) {
+    card(8, 32, 304, 90);
+    text(18, 42, live.atOk ? "Nenhum botão no atalhos.json" : "Procurando o computador…", F_BS16, C_INK, C_CARD);
+    wrap(18, 66, 284, live.atErr.length() ? live.atErr : cfg.atUrl, F_BM13, live.atErr.length() ? C_ORT : C_MUTED, C_CARD, 17, 3);
+  }
+  for (int j = 0; j < AT_PER; j++) {
+    int i = atPage * AT_PER + j;
+    if (i >= live.atN) break;
+    int x = 8 + (j % 3) * 102, y = 30 + (j / 3) * 62;
+    uint16_t bg = atColor(live.atCor[i]);
+    bool busy = live.atBusy == i;
+    rrect(x, y, 96, 56, 7, busy ? C_INK : bg, busy ? C_INK : (bg == C_CARD ? C_LINE : bg));
+    uint16_t fg = busy ? C_BG : (bg == C_CARD ? C_INK : onColor(bg));
+    String n = live.atNome[i];
+    const uint8_t* f = fit(n, 88, F_BS16, F_BS13);
+    if (tw(n, f) <= 88) text(x + 48, y + 19, n, f, fg, busy ? C_INK : bg, 1);
+    else wrap(x + 5, y + 12, 86, n, F_BM11, fg, busy ? C_INK : bg, 14, 2);
+  }
+  // footer: last result for a few seconds, else the computer and the page
+  String f; uint16_t fc = C_MUTED;
+  if (live.atMsgAt && millis() - live.atMsgAt < 4000) { f = live.atMsg; fc = live.atMsgOk ? C_GREEN : C_ORT; }
+  else if (live.atErr.length()) { f = live.atErr; fc = C_ORT; }
+  else f = (live.atHost.length() ? live.atHost : String("computador")) + " · toque aqui para recarregar";
+  text(8, 222, f, fit(f, pages > 1 ? 250 : 304, F_BM11, F_BM11), fc, C_BG);
+  if (pages > 1) text(312, 221, String(atPage + 1) + "/" + pages + " ›", F_BS13, C_BLUE, C_BG, 2);
+}
+static void atalhosTap(int x, int y) {
+  if (!cfg.atUrl.length()) { uiGoto(S_QR); return; }
+  if (y >= 214) {
+    int pages = max(1, (live.atN + AT_PER - 1) / AT_PER);
+    if (pages > 1 && x > 250) atPage = (atPage + 1) % pages; else netRequestAtalhos();
+    redraw = true; return;
+  }
+  if (y < 30) return;
+  int c = (x - 8) / 102, r = (y - 30) / 62;
+  if (c < 0 || c > 2 || r > 2 || (x - 8) % 102 > 96) return;
+  int i = atPage * AT_PER + r * 3 + c;
+  if (i >= live.atN || live.atBusy >= 0) return;
+  live.atBusy = i; live.atMsgAt = 0;
+  netPressAtalho(i);
+  redraw = true;
 }
 
 static String ago(uint32_t t) {
@@ -1317,7 +1365,7 @@ static void drawPihole() {
   text(8, 222, foot, F_BM11, live.phOk ? C_MUTED : C_ORT, C_BG);
 }
 
-static const char* MOD_NAMES[M_COUNT] = {"Bitcoin", "Clima", "Seguidores", "Casa", "Agente", "Jogos", "Controle IR", "Mesh", "Pi-hole", "Agenda", "Notícias", "Máquinas"};
+static const char* MOD_NAMES[M_COUNT] = {"Bitcoin", "Clima", "Seguidores", "Casa", "Agente", "Jogos", "Atalhos", "Mesh", "Pi-hole", "Agenda", "Notícias", "Máquinas"};
 static void drawMods() {
   rect(0, 0, 320, 22, C_CARD);
   rect(0, 22, 320, 2, C_OR);
@@ -1821,7 +1869,7 @@ static void drawScreen() {
     case S_CASA: drawCasa(); break;
     case S_AGENTE: drawAgente(); break;
     case S_JOGOS: drawJogos(); break;
-    case S_IR: drawIr(); break;
+    case S_IR: drawAtalhos(); break;
     case S_MESH: drawMesh(); break;
     case S_PIHOLE: drawPihole(); break;
     case S_AGENDA: drawAgenda(); break;
@@ -1953,7 +2001,7 @@ bool uiScreenshotBmp(Print& out) {
 }
 
 // ---------- navigation & input ----------
-static const char* NAMES[S_COUNT] = {"home", "btc", "clima", "redes", "casa", "agente", "jogos", "snake", "ir", "mesh", "pihole", "agenda", "noticias", "maquinas", "apps", "mods", "config", "qr", "cal", "deck", "wifi", "wifiscan", "teclado", "wifirep", "inicio", "avisos", "radio", "apagao", "ssh", "tanques"};
+static const char* NAMES[S_COUNT] = {"home", "btc", "clima", "redes", "casa", "agente", "jogos", "snake", "atalhos", "mesh", "pihole", "agenda", "noticias", "maquinas", "apps", "mods", "config", "qr", "cal", "deck", "wifi", "wifiscan", "teclado", "wifirep", "inicio", "avisos", "radio", "apagao", "ssh", "tanques"};
 const char* screenName(int s) { return (s >= 0 && s < S_COUNT) ? NAMES[s] : "?"; }
 int screenFromName(const String& n) {
   for (int i = 0; i < S_COUNT; i++) if (n == NAMES[i]) return i;
@@ -1971,6 +2019,7 @@ void uiGoto(int s) {
   if (s == S_CASA || s == S_PIHOLE) netRequestRefresh();
   if (s == S_AGENDA || s == S_NEWS || s == S_MAQ) netRequestPlaca();
   if (s == S_RADIO) netRequestRadio();
+  if (s == S_IR) netRequestAtalhos();
   if (s == S_SSH) termOpen();
   if (s == S_TANKS && prev != S_TANKS && (tkPhase == TK_OVER || !tkX[1])) tanksNew();
   if (s == S_AVISOS) notifUnread = 0;
@@ -1982,6 +2031,17 @@ void uiRequestRedraw() { redraw = true; }
 
 static bool in(int x, int y, int rx, int ry, int rw, int rh) { return x >= rx && x < rx + rw && y >= ry && y < ry + rh; }
 
+// swipe: home and the enabled apps, in the "Todos os apps" order, round and round
+static void swipe(int dir) {
+  int a[16]; int n = appsList(a), seq[17], m = 0;
+  seq[m++] = S_HOME;
+  for (int i = 0; i < n; i++) if (a[i] != S_SSH && a[i] != S_APAGAO) seq[m++] = a[i];
+  int at = -1;
+  for (int i = 0; i < m; i++) if (seq[i] == curScreen) at = i;
+  if (at < 0) return;                       // settings, Wi-Fi...: no swipe
+  logf("[ui] swipe %s\n", dir > 0 ? "->" : "<-");
+  uiGoto(seq[(at + dir + m) % m]);
+}
 void uiTap(int x, int y) {
   logf("[ui] tap %d,%d on %s\n", x, y, screenName(curScreen));
   switch (curScreen) {
@@ -2111,10 +2171,7 @@ void uiTap(int x, int y) {
       if (in(x, y, 8, 32, 148, 72)) uiGoto(S_TANKS);
       else if (y > 30 && y < 190) toast("Esse jogo chega numa próxima versão");
       break;
-    case S_IR:
-      if (y >= 30 && y < 62) { irDev = constrain((x - 8) / 102, 0, 2); redraw = true; }
-      else if (y >= 66 && y < 172) toast("Controle IR: em breve");
-      break;
+    case S_IR: atalhosTap(x, y); break;
     case S_CONFIG:
       if (in(x, y, 8, 30, 304, 28)) { uiGoto(S_WIFI); return; }
       if (y >= 218 && live.fwProg < 0) {
@@ -2250,10 +2307,25 @@ void uiLoop() {
     bool down = touchRaw(rx, ry);
     if (down && !wasDown && millis() - lastTouch > 300) { lastTouch = millis(); calTapRaw(rx, ry); }
     wasDown = down;
-  } else {
+  } else if (curScreen == S_SSH || curScreen == S_TANKS || curScreen == S_KEYB) {
+    // typing and games: act on touch-down, no swipe
     int x, y;
     bool down = touchRead(x, y);
     if (down && !wasDown && millis() - lastTouch > 180) { lastTouch = millis(); wakeUntil = millis() + 30000; uiTap(x, y); }
+    wasDown = down;
+  } else {
+    // everywhere else: a sideways drag changes screen, anything else is a tap where the finger went down
+    static int dx0, dy0, lx, ly; static bool armed = false;
+    int x, y;
+    bool down = touchRead(x, y);
+    if (down && !wasDown && millis() - lastTouch > 180) { armed = true; dx0 = lx = x; dy0 = ly = y; wakeUntil = millis() + 30000; }
+    if (down && armed) { lx = x; ly = y; }
+    if (!down && wasDown && armed) {
+      armed = false; lastTouch = millis();
+      int dx = lx - dx0, dy = ly - dy0;
+      if (abs(dx) > 70 && abs(dy) < 50) swipe(dx < 0 ? 1 : -1);
+      else uiTap(dx0, dy0);
+    }
     wasDown = down;
   }
   // tanks animation and the board's turn

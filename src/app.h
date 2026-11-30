@@ -3,7 +3,7 @@
 #include "board.h"
 #include "vt.h"
 
-#define FW_VERSION "0.5.0"
+#define FW_VERSION "0.5.1"
 #define UPDATE_REPO "j0n777/cybercydeck"   // GitHub releases the board updates from (change it in a fork)
 #define PROJECT_NAME "CyberCYDeck"
 #define AP_SSID "CyberCYDeck"
@@ -37,7 +37,7 @@ struct Config {
   int bright = 180;           // 0..255
   bool invert = false, rgbOrder = false;
   uint32_t homeItems = 0x621;   // home slots, one item per nibble in order (see HI_* in ui.cpp)
-  uint8_t theme = 0;          // 0 claro, 1 terminal (escuro), 2 terminal claro
+  uint8_t theme = 0;          // 0 claro, 1 terminal (escuro), 2 terminal claro, 3 painel (escuro)
   bool anim = true;           // terminal effects: boot log, cursor, scan transitions
   bool apagao = true;         // blackout mode: switch to the offline screen when the internet drops
   bool calOk = false;

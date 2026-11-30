@@ -18,17 +18,23 @@ static const uint8_t* curFont = nullptr;
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
 // Colors are roles; the theme fills them. C_WHITE is "text on an ink-filled block", C_PEACH "soft text on ink / soft fill".
 static uint16_t C_BG, C_CARD, C_LINE, C_INK, C_MUTED, C_OR, C_ORT, C_GREEN, C_RED, C_BLUE, C_SOFT, C_PEACH, C_WARN, C_WHITE;
-static bool term() { return cfg.theme != 0; }      // Terminal themes (window-titlebar look, monospace)
+static uint16_t C_BLK;                               // fill of highlighted blocks (= ink, except in Painel)
+static bool term() { return cfg.theme == 1 || cfg.theme == 2; }   // Terminal themes (window-titlebar look, monospace)
+static bool painel() { return cfg.theme == 3; }                    // dark cards, gauges (inspired by desk-panel apps)
 static bool anim() { return term() && cfg.anim; }
 static void setPalette(uint32_t bg, uint32_t card, uint32_t line, uint32_t ink, uint32_t muted, uint32_t acc, uint32_t accText,
                        uint32_t green, uint32_t red, uint32_t blue, uint32_t soft, uint32_t peach, uint32_t warn, uint32_t onInk) {
   auto c = [](uint32_t v) { return RGB((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF); };
   C_BG = c(bg); C_CARD = c(card); C_LINE = c(line); C_INK = c(ink); C_MUTED = c(muted); C_OR = c(acc); C_ORT = c(accText);
   C_GREEN = c(green); C_RED = c(red); C_BLUE = c(blue); C_SOFT = c(soft); C_PEACH = c(peach); C_WARN = c(warn); C_WHITE = c(onInk);
+  C_BLK = C_INK;
 }
 static void themePalette() {
   // Terminal palettes: green = action/ok, amber = alert, cyan = link/CTA.
-  if (cfg.theme == 1)      setPalette(0x050706, 0x0D100E, 0x262C28, 0xE8ECE9, 0x7D8A82, 0x2FD675, 0x2FD675, 0x2FD675, 0xFFB020, 0x4FD8E0, 0x161A17, 0x167A41, 0xFFB020, 0x050706);
+  if (cfg.theme == 3) {    // Painel: graphite cards, orange/green/blue accents
+    setPalette(0x0F1016, 0x191B24, 0x2A2D3D, 0xF2F2F5, 0x8B8FA3, 0xF5A14A, 0xF5A14A, 0x4FD18B, 0xEF6B5A, 0x5AA9F0, 0x20222E, 0xF5C08A, 0xF5A14A, 0xF2F2F5);
+    C_BLK = RGB(0x2B, 0x2F, 0x45);
+  } else if (cfg.theme == 1) setPalette(0x050706, 0x0D100E, 0x262C28, 0xE8ECE9, 0x7D8A82, 0x2FD675, 0x2FD675, 0x2FD675, 0xFFB020, 0x4FD8E0, 0x161A17, 0x167A41, 0xFFB020, 0x050706);
   else if (cfg.theme == 2) setPalette(0xF2F3EE, 0xFFFFFF, 0xDCDFD6, 0x14170F, 0x767C73, 0x167A41, 0x167A41, 0x167A41, 0xA15C06, 0x0B6E78, 0xECEEE8, 0x9FE3B8, 0xA15C06, 0xFFFFFF);
   else                     setPalette(0xF2F4F1, 0xFFFFFF, 0xDCE1DC, 0x16191D, 0x5B6570, 0xF7931A, 0xA9530A, 0x2B7A4B, 0xB23B2E, 0x2D5FA8, 0xECEFEB, 0xFCEBD7, 0x8A6A12, 0xFFFFFF);
 }
@@ -56,6 +62,18 @@ void notifyAdd(uint8_t kind, const String& title, const String& text) {
 
 // ---------- primitives (screen coords; strip offset applied here) ----------
 static void rect(int x, int y, int w, int h, uint16_t c) { spr.fillRect(x, y - yoff, w, h, c); }
+// ring gauge (Painel theme): track + value arc from 12 o'clock, rounded ends
+static void ring(int cx, int cy, int r, int th, int pct, uint16_t col, uint16_t track) {
+  cy -= yoff;
+  spr.fillArc(cx, cy, r - th, r, 0, 360, track);
+  pct = constrain(pct, 0, 100);
+  if (!pct) return;
+  float a1 = -90 + 3.6f * pct;
+  spr.fillArc(cx, cy, r - th, r, -90, a1, col);
+  int rm = r - th / 2, cr = th / 2;
+  spr.fillCircle(cx, cy - rm, cr, col);
+  spr.fillCircle(cx + (int)(rm * cosf(a1 * DEG_TO_RAD)), cy + (int)(rm * sinf(a1 * DEG_TO_RAD)), cr, col);
+}
 static void rrect(int x, int y, int w, int h, int r, uint16_t fill, uint16_t border) {
   spr.fillRoundRect(x, y - yoff, w, h, r, fill);
   if (border != fill) spr.drawRoundRect(x, y - yoff, w, h, r, border);
@@ -563,9 +581,9 @@ static void drawHome() {
   for (int i = 0; i < n; i++) {
     int x = 7 + i * (w + gap);
     bool dark = homeDock[i] == S_AGENTE;
-    rrect(x, 194, w, 40, 6, dark ? C_INK : C_CARD, dark ? C_INK : C_LINE);
+    rrect(x, 194, w, 40, 6, dark ? C_BLK : C_CARD, dark ? C_BLK : C_LINE);
     String lab = dockLabel(homeDock[i]);
-    text(x + w / 2, 206, lab, fit(lab, w - 6, F_BS13, F_BM11), dark ? C_WHITE : C_INK, dark ? C_INK : C_CARD, 1);
+    text(x + w / 2, 206, lab, fit(lab, w - 6, F_BS13, F_BM11), dark ? C_WHITE : C_INK, dark ? C_BLK : C_CARD, 1);
   }
 }
 
@@ -587,11 +605,18 @@ static void drawBtc() {
     // gauge bar
     // fear = orange (bad), neutral = grey, greed = green
     uint16_t fc = live.fng < 45 ? C_WARN : live.fng <= 55 ? C_MUTED : C_GREEN;
+    if (painel()) {
+      ring(268, 72, 22, 6, live.fng, fc, C_SOFT);
+      text(268, 64, String(live.fng), F_BS16, C_INK, C_CARD, 1);
+      text(268, 99, live.fngLabel, fit(live.fngLabel, 84, F_BM11, F_BM11), fc, C_CARD, 1);
+      goto fngDone;
+    }
     rrect(234, 82, 68, 6, 3, C_SOFT, C_SOFT);
     rrect(234, 82, max(6, 68 * live.fng / 100), 6, 3, fc, fc);
     text(268, 52, String(live.fng), F_CB24, fc, C_CARD, 1);
     text(268, 94, live.fngLabel, fit(live.fngLabel, 84, F_BS13, F_BM11), fc, C_CARD, 1);
   } else text(268, 64, "—", F_CB24, C_MUTED, C_CARD, 1);
+  fngDone:
 
   // fees as money: a typical payment (1 input, 2 outputs, SegWit) is ~141 vB
   card(8, 122, 304, 52);
@@ -674,10 +699,10 @@ static void drawClima() {
 
 static void drawRedes() {
   header("REDES SOCIAIS");
-  rrect(8, 32, 304, 46, 6, C_INK, C_INK);
-  text(18, 38, live.socOk ? fmtBig(live.socTotal) : "—", F_CB34, C_WHITE, C_INK);
-  text(150, 44, "seguidores somados", F_BM11, C_WHITE, C_INK);
-  text(150, 58, "em todas as redes", F_BM11, C_WHITE, C_INK);
+  rrect(8, 32, 304, 46, 6, C_BLK, C_BLK);
+  text(18, 38, live.socOk ? fmtBig(live.socTotal) : "—", F_CB34, C_WHITE, C_BLK);
+  text(150, 44, "seguidores somados", F_BM11, C_WHITE, C_BLK);
+  text(150, 58, "em todas as redes", F_BM11, C_WHITE, C_BLK);
   card(8, 84, 304, 128);
   const char* nets[6] = {"Instagram", "TikTok", "Facebook", "Threads", "YouTube", "X"};
   long vals[6] = {live.socIg, live.socTt, live.socFb, live.socTh, live.socYt, live.socX};
@@ -699,10 +724,10 @@ static void drawCasa() {
     int x = 8 + (i % 2) * 156, y = 32 + (i / 2) * 70;
     int st = live.haState[i];
     bool on = st == 1;
-    rrect(x, y, 148, 64, 6, on ? C_INK : C_CARD, on ? C_INK : C_LINE);
-    text(x + 10, y + 10, cfg.haName[i], F_BS13, on ? C_WHITE : C_INK, on ? C_INK : C_CARD);
+    rrect(x, y, 148, 64, 6, on ? C_BLK : C_CARD, on ? C_BLK : C_LINE);
+    text(x + 10, y + 10, cfg.haName[i], F_BS13, on ? C_WHITE : C_INK, on ? C_BLK : C_CARD);
     String s = !conf || !cfg.haEnt[i].length() ? "não configurado" : st < 0 ? "—" : on ? "Ligado" : "Desligado";
-    text(x + 10, y + 40, s, F_BM11, on ? C_WHITE : C_MUTED, on ? C_INK : C_CARD);
+    text(x + 10, y + 40, s, F_BM11, on ? C_WHITE : C_MUTED, on ? C_BLK : C_CARD);
   }
   String foot = !conf ? "Configure o Home Assistant em Config › Pelo celular" : (live.haErr.length() ? live.haErr : "Toque num botão pra ligar ou desligar");
   text(8, 182, foot, F_BM11, C_MUTED, C_BG);
@@ -722,8 +747,8 @@ static void drawAgente() {
     text(18, 54, hermes.promptTitle, fit(hermes.promptTitle, 284, F_BS16, F_BS13), C_INK, C_CARD);
     wrap(18, 78, 284, hermes.promptText, F_BM13, C_INK, C_CARD, 17, 6);
     bool armed = millis() < aprovArmUntil;
-    rrect(8, 196, 148, 38, 6, armed ? C_WARN : C_INK, armed ? C_WARN : C_INK);
-    text(82, 206, armed ? "Toque de novo" : "Aprovar", F_BS16, C_WHITE, armed ? C_WARN : C_INK, 1);
+    rrect(8, 196, 148, 38, 6, armed ? C_WARN : C_BLK, armed ? C_WARN : C_BLK);
+    text(82, 206, armed ? "Toque de novo" : "Aprovar", F_BS16, C_WHITE, armed ? C_WARN : C_BLK, 1);
     rrect(164, 196, 148, 38, 6, C_CARD, C_LINE);
     text(238, 206, "Recusar", F_BS16, C_INK, C_CARD, 1);
     return;
@@ -926,7 +951,7 @@ static const int TKB_Y = 112, TKB_H = 23, TKB_G = 2;  // 5 rows of 23 px from y=
 static uint32_t tmVersion = 0, tmLastDraw = 0;
 static uint16_t ansi(uint8_t c, bool fg) {
   if (c == 255) return fg ? C_INK : C_BG;
-  bool dark = cfg.theme == 1;
+  bool dark = cfg.theme == 1 || cfg.theme == 3;
   static const uint32_t L[16] = {0x16191D, 0xB3261E, 0x1E7A3A, 0x8A6A12, 0x2D5FA8, 0x8B3FA0, 0x0B6E78, 0x5B6570,
                                  0x6B7280, 0xD93025, 0x2B9348, 0xB7791F, 0x3B82F6, 0xA855F7, 0x0E9AA7, 0x16191D};
   static const uint32_t D[16] = {0x2A2F2B, 0xFF6B5E, 0x2FD675, 0xFFB020, 0x6CA8FF, 0xD08CFF, 0x4FD8E0, 0xC9D0CA,
@@ -935,8 +960,8 @@ static uint16_t ansi(uint8_t c, bool fg) {
   return lcd.color565((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
 }
 static void tmKey(int x, int y, int w, const String& lab, bool dark) {
-  rrect(x, y, w, TKB_H, 4, dark ? C_INK : C_CARD, dark ? C_INK : C_LINE);
-  text(x + w / 2, y + 5, lab, F_BM11, dark ? C_WHITE : C_INK, dark ? C_INK : C_CARD, 1);
+  rrect(x, y, w, TKB_H, 4, dark ? C_BLK : C_CARD, dark ? C_BLK : C_LINE);
+  text(x + w / 2, y + 5, lab, F_BM11, dark ? C_WHITE : C_INK, dark ? C_BLK : C_CARD, 1);
 }
 static int tmRowX(int n, int kw) { return (320 - (n * kw + (n - 1) * TKB_G)) / 2; }
 static void drawSsh() {
@@ -1122,10 +1147,10 @@ static void drawMeshMsgs(int y, int maxN) {
 static void drawMesh() {
   header("MESH · MESHTASTIC");
   if (deckFresh() && live.dkMeshN >= 0) {
-    rrect(8, 30, 304, 44, 6, C_INK, C_INK);
-    text(18, 34, String(live.dkMeshN), F_CB34, C_WHITE, C_INK);
-    text(18 + tw(String(live.dkMeshN), F_CB34) + 8, 40, live.dkMeshN == 1 ? "nó na malha" : "nós na malha", F_BS13, C_PEACH, C_INK);
-    text(302, 44, "via " + live.dkHost, F_BM11, C_OR, C_INK, 2);
+    rrect(8, 30, 304, 44, 6, C_BLK, C_BLK);
+    text(18, 34, String(live.dkMeshN), F_CB34, C_WHITE, C_BLK);
+    text(18 + tw(String(live.dkMeshN), F_CB34) + 8, 40, live.dkMeshN == 1 ? "nó na malha" : "nós na malha", F_BS13, C_PEACH, C_BLK);
+    text(302, 44, "via " + live.dkHost, F_BM11, C_OR, C_BLK, 2);
     card(8, 80, 304, 136);
     if (!live.dkMsgN) text(18, 92, "Nenhuma mensagem ainda", F_BS13, C_MUTED, C_CARD);
     drawMeshMsgs(88, 3);
@@ -1166,8 +1191,8 @@ static void drawAgenda() {
   for (int i = 0; i < live.agN; i++) {
     int y = 32 + i * 60;
     bool first = i == 0;
-    rrect(8, y, 304, 54, 6, first ? C_INK : C_CARD, first ? C_INK : C_LINE);
-    uint16_t bg = first ? C_INK : C_CARD;
+    rrect(8, y, 304, 54, 6, first ? C_BLK : C_CARD, first ? C_BLK : C_LINE);
+    uint16_t bg = first ? C_BLK : C_CARD;
     String t = live.agT[i];
     text(18, y + 8, t, fit(t, 200, F_BS16, F_BS13, F_BM11), first ? C_WHITE : C_INK, bg);
     text(18, y + 31, whenLabel(live.agQ[i], live.agDia[i]), F_BM13, first ? C_PEACH : C_MUTED, bg);
@@ -1229,12 +1254,12 @@ static void drawMaq() {
   }
   int y = 30 + 22 + max(1, live.mqN) * 21 + 6;
   if (y + 62 <= 220) {
-    rrect(8, y, 304, 62, 6, C_INK, C_INK);
-    text(18, y + 6, "USO DE IA · 30 DIAS", F_CS12, C_OR, C_INK);
-    text(18, y + 22, live.iaCusto >= 0 ? "US$ " + fmtNum(live.iaCusto, 2) : String("—"), F_CB24, C_WHITE, C_INK);
+    rrect(8, y, 304, 62, 6, C_BLK, C_BLK);
+    text(18, y + 6, "USO DE IA · 30 DIAS", F_CS12, C_OR, C_BLK);
+    text(18, y + 22, live.iaCusto >= 0 ? "US$ " + fmtNum(live.iaCusto, 2) : String("—"), F_CB24, C_WHITE, C_BLK);
     String tk = live.iaTokens >= 1e9 ? fmtNum(live.iaTokens / 1e9, 2) + " bi tokens" : live.iaTokens >= 1e6 ? fmtNum(live.iaTokens / 1e6, 1) + " mi tokens"
               : live.iaTokens >= 0 ? fmtNum(live.iaTokens, 0) + " tokens" : String("");
-    text(302, y + 8, tk, F_BM11, C_WHITE, C_INK, 2);
+    text(302, y + 8, tk, F_BM11, C_WHITE, C_BLK, 2);
     String pm;
     int room = 302 - (18 + tw(live.iaCusto >= 0 ? "US$ " + fmtNum(live.iaCusto, 2) : String("—"), F_CB24) + 12);
     for (int i = 0; i < live.iaN && i < 3; i++) {
@@ -1242,8 +1267,8 @@ static void drawMaq() {
       if (tw(nx, F_BM11) > room) break;
       pm = nx;
     }
-    text(302, y + 26, pm, F_BM11, C_PEACH, C_INK, 2);
-    text(302, y + 44, "preço de API, não a fatura", F_BM11, C_MUTED, C_INK, 2);
+    text(302, y + 26, pm, F_BM11, C_PEACH, C_BLK, 2);
+    text(302, y + 44, "preço de API, não a fatura", F_BM11, C_MUTED, C_BLK, 2);
   }
   plFoot();
 }
@@ -1262,7 +1287,7 @@ static void drawDeck() {
   }
   // battery
   bool low = live.dkBat >= 0 && live.dkBat <= 15 && !live.dkChg;
-  uint16_t bbg = low ? C_RED : C_INK;
+  uint16_t bbg = low ? C_RED : C_BLK;
   rrect(8, 30, 148, 74, 6, bbg, bbg);
   text(18, 34, "BATERIA", F_CS12, C_OR, bbg);
   text(18, 48, live.dkBat >= 0 ? String(live.dkBat) + "%" : String("—"), F_CB34, C_WHITE, bbg);
@@ -1333,11 +1358,15 @@ static void drawPihole() {
     wrap(18, 66, 284, "Coloque o endereço do Pi-hole (ex: http://192.168.1.50) e a senha em Config › Pelo celular.", F_BM13, C_MUTED, C_CARD, 17, 3);
     return;
   }
-  rrect(8, 30, 304, 46, 6, C_INK, C_INK);
-  text(16, 34, live.phOk ? fmtNum(live.phPct, 1) + "%" : "—", F_CB34, C_WHITE, C_INK);
-  text(160, 36, "bloqueadas hoje", F_BM11, C_WHITE, C_INK);
+  rrect(8, 30, 304, 46, 6, C_BLK, C_BLK);
+  if (painel()) {
+    ring(36, 53, 19, 5, live.phOk ? (int)(live.phPct + 0.5f) : 0, C_GREEN, C_SOFT);
+    text(64, 38, live.phOk ? fmtNum(live.phPct, 1) + "%" : "—", F_CB24, C_WHITE, C_BLK);
+  } else
+  text(16, 34, live.phOk ? fmtNum(live.phPct, 1) + "%" : "—", F_CB34, C_WHITE, C_BLK);
+  text(160, 36, "bloqueadas hoje", F_BM11, C_WHITE, C_BLK);
   if (live.phOk) {
-    text(160, 50, fmtNum(live.phBlocked, 0) + " de " + fmtNum(live.phTotal, 0), F_BM11, C_PEACH, C_INK);
+    text(160, 50, fmtNum(live.phBlocked, 0) + " de " + fmtNum(live.phTotal, 0), F_BM11, C_PEACH, C_BLK);
     rrect(160, 66, 142, 4, 2, C_MUTED, C_MUTED);
     rrect(160, 66, max(4, (int)(142 * live.phPct / 100)), 4, 2, C_OR, C_OR);
   }
@@ -1374,9 +1403,9 @@ static void drawMods() {
   for (int i = 0; i < M_COUNT; i++) {
     int x = 8 + (i % 3) * 102, y = 30 + (i / 3) * 46;
     bool on = (cfg.mods >> i) & 1;
-    rrect(x, y, 96, 42, 6, on ? C_INK : C_CARD, on ? C_INK : C_LINE);
-    text(x + 48, y + 5, MOD_NAMES[i], fit(MOD_NAMES[i], 88, F_BS13, F_BM11), on ? C_WHITE : C_INK, on ? C_INK : C_CARD, 1);
-    text(x + 48, y + 24, on ? "ligado" : "desligado", F_BM11, on ? C_OR : C_MUTED, on ? C_INK : C_CARD, 1);
+    rrect(x, y, 96, 42, 6, on ? C_BLK : C_CARD, on ? C_BLK : C_LINE);
+    text(x + 48, y + 5, MOD_NAMES[i], fit(MOD_NAMES[i], 88, F_BS13, F_BM11), on ? C_WHITE : C_INK, on ? C_BLK : C_CARD, 1);
+    text(x + 48, y + 24, on ? "ligado" : "desligado", F_BM11, on ? C_OR : C_MUTED, on ? C_BLK : C_CARD, 1);
   }
   text(8, 222, "Toque pra ligar ou desligar. Fica salvo na placa.", F_BM11, C_MUTED, C_BG);
 }
@@ -1401,9 +1430,9 @@ static void drawConfig() {
   hline(9, 92, 302, C_SOFT);
   // row 3 colors
   text(18, 100, "Tema", F_BS13, C_INK, C_CARD);
-  static const char* TN[3] = {"Claro", "Terminal", "Term. claro"};
-  rrect(84, 96, 100, 24, 4, C_INK, C_INK);
-  text(134, 100, String(TN[cfg.theme % 3]) + " ›", F_BM11, C_WHITE, C_INK, 1);
+  static const char* TN[4] = {"Claro", "Terminal", "Term. claro", "Painel"};
+  rrect(84, 96, 100, 24, 4, C_BLK, C_BLK);
+  text(134, 100, String(TN[cfg.theme % 4]) + " ›", F_BM11, C_WHITE, C_BLK, 1);
   rrect(190, 96, 60, 24, 4, cfg.invert ? C_INK : C_CARD, cfg.invert ? C_INK : C_LINE);
   text(220, 100, "Inverter", F_BM11, cfg.invert ? C_WHITE : C_INK, cfg.invert ? C_INK : C_CARD, 1);
   rrect(256, 96, 46, 24, 4, cfg.rgbOrder ? C_INK : C_CARD, cfg.rgbOrder ? C_INK : C_LINE);
@@ -1417,8 +1446,8 @@ static void drawConfig() {
     rrect(bx, 134, 68, 34, 5, hl ? C_PEACH : C_CARD, hl ? C_OR : C_LINE);
     text(bx + 34, 143, bl[i], fit(bl[i], 62, F_BS13, F_BM11), C_INK, hl ? C_PEACH : C_CARD, 1);
   }
-  rrect(8, 186, 304, 32, 6, C_INK, C_INK);
-  text(160, 194, "Configurar pelo celular", F_BS13, C_WHITE, C_INK, 1);
+  rrect(8, 186, 304, 32, 6, C_BLK, C_BLK);
+  text(160, 194, "Configurar pelo celular", F_BS13, C_WHITE, C_BLK, 1);
   if (live.fwProg >= 0) {
     rect(8, 226, 304, 6, C_SOFT); rect(8, 226, 304 * live.fwProg / 100, 6, C_GREEN);
     text(8, 212, "instalando a versão " + live.fwLatest + "… " + live.fwProg + "% (não desligue)", F_BM11, C_INK, C_BG);
@@ -1530,8 +1559,8 @@ static void drawWifi() {
     rrect(222, y + 5, 82, 22, 4, armed ? C_RED : C_CARD, armed ? C_RED : C_LINE);
     text(263, y + 8, armed ? "Confirmar" : "Esquecer", F_BM11, armed ? C_WHITE : C_INK, armed ? C_RED : C_CARD, 1);
   }
-  rrect(8, 200, 304, 34, 6, C_INK, C_INK);
-  text(160, 208, "Procurar redes", F_BS13, C_WHITE, C_INK, 1);
+  rrect(8, 200, 304, 34, 6, C_BLK, C_BLK);
+  text(160, 208, "Procurar redes", F_BS13, C_WHITE, C_BLK, 1);
 }
 
 static void drawWifiScan() {
@@ -1556,8 +1585,8 @@ static void drawWifiScan() {
   }
   // bottom bar: pages + scan again
   rrect(8, 200, 52, 34, 6, C_CARD, C_LINE); text(34, 207, "‹", F_BS16, wfPage > 0 ? C_INK : C_LINE, C_CARD, 1);
-  rrect(66, 200, 188, 34, 6, C_INK, C_INK);
-  text(160, 208, wifiScanBusy ? "Procurando…" : "Procurar de novo", F_BS13, C_WHITE, C_INK, 1);
+  rrect(66, 200, 188, 34, 6, C_BLK, C_BLK);
+  text(160, 208, wifiScanBusy ? "Procurando…" : "Procurar de novo", F_BS13, C_WHITE, C_BLK, 1);
   rrect(260, 200, 52, 34, 6, C_CARD, C_LINE); text(286, 207, "›", F_BS16, wfPage < pages - 1 ? C_INK : C_LINE, C_CARD, 1);
 }
 
@@ -1571,8 +1600,8 @@ static const char* KB_ROWS[4][3] = {
 static const int KB_Y[4] = {70, 112, 154, 196}, KB_H = 38, KB_W = 28, KB_G = 3;
 static int kbRowX(int row, int n) { int w = n * KB_W + (n - 1) * KB_G; return row == 2 ? 6 + 42 + KB_G + (304 - 42 * 2 - KB_G * 2 - w) / 2 : (320 - w) / 2; }
 static void key(int x, int y, int w, const String& lab, bool dark, const uint8_t* f = F_BS16) {
-  rrect(x, y, w, KB_H, 5, dark ? C_INK : C_CARD, dark ? C_INK : C_LINE);
-  text(x + w / 2, y + (f == F_BS16 ? 10 : 12), lab, f, dark ? C_WHITE : C_INK, dark ? C_INK : C_CARD, 1);
+  rrect(x, y, w, KB_H, 5, dark ? C_BLK : C_CARD, dark ? C_BLK : C_LINE);
+  text(x + w / 2, y + (f == F_BS16 ? 10 : 12), lab, f, dark ? C_WHITE : C_INK, dark ? C_BLK : C_CARD, 1);
 }
 static void drawKeyb() {
   header("SENHA", true, "Redes");
@@ -1650,10 +1679,10 @@ static void drawHomeCfg() {
     int order = -1;
     for (int k = 0; k < homePickN(); k++) if (homePick(k) == it) order = k;
     bool on = order >= 0, avail = hiAvailable(it);
-    rrect(x, y, 150, 34, 6, on ? C_INK : C_CARD, on ? C_INK : C_LINE);
+    rrect(x, y, 150, 34, 6, on ? C_BLK : C_CARD, on ? C_BLK : C_LINE);
     String nm = HI_NAME[it];
     if (it == HI_MAQ) nm += " (2)";
-    text(x + 12, y + 9, nm, F_BS13, on ? C_WHITE : (avail ? C_INK : C_LINE), on ? C_INK : C_CARD);
+    text(x + 12, y + 9, nm, F_BS13, on ? C_WHITE : (avail ? C_INK : C_LINE), on ? C_BLK : C_CARD);
     if (on) { circle(x + 134, y + 17, 10, C_OR); text(x + 134, y + 10, String(order + 1), F_BS13, C_INK, C_OR, 1); }
     else if (!avail) text(x + 140, y + 11, "módulo off", F_BM11, C_LINE, C_CARD, 2);
   }
@@ -1855,8 +1884,8 @@ static void drawToast() {
   if (millis() < toastUntil) m = toastMsg;
   else if (millis() < hermes.noticeUntil) m = hermes.notice;
   if (!m.length()) return;
-  rrect(10, 196, 300, 38, 8, C_INK, C_INK);
-  wrap(20, 199, 280, m, F_BM11, C_WHITE, C_INK, 15, 2);
+  rrect(10, 196, 300, 38, 8, C_BLK, C_BLK);
+  wrap(20, 199, 280, m, F_BM11, C_WHITE, C_BLK, 15, 2);
 }
 
 static void drawScreen() {
@@ -2182,7 +2211,7 @@ void uiTap(int x, int y) {
       }
       if (in(x, y, 80, 58, 40, 32)) { cfg.bright = max(20, cfg.bright - 25); lcd.setBrightness(cfg.bright); configSave(); redraw = true; }
       else if (in(x, y, 246, 58, 40, 32)) { cfg.bright = min(255, cfg.bright + 25); lcd.setBrightness(cfg.bright); configSave(); redraw = true; }
-      else if (in(x, y, 82, 94, 104, 28)) { cfg.theme = (cfg.theme + 1) % 3; configSave(); uiApplyTheme(); screenChanged = true; }
+      else if (in(x, y, 82, 94, 104, 28)) { cfg.theme = (cfg.theme + 1) % 4; configSave(); uiApplyTheme(); screenChanged = true; }
       else if (in(x, y, 188, 94, 64, 28)) { cfg.invert = !cfg.invert; lcd.invertDisplay(cfg.invert); configSave(); redraw = true; }
       else if (in(x, y, 254, 94, 50, 28)) { cfg.rgbOrder = !cfg.rgbOrder; configSave(); toast("Reiniciando pra aplicar…"); render(); delay(800); ESP.restart(); }
       else if (in(x, y, 14, 132, 72, 38)) uiGoto(S_CAL);

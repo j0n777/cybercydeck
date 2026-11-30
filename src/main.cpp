@@ -52,13 +52,13 @@ static void handleCommand(String cmd) {
     else if (k == "feed") cfg.feedUrl = v;
     else if (k == "nome") cfg.nome = v;
     else if (k == "night") cfg.nightDim = v.toInt();
-    else if (k == "theme") { cfg.theme = constrain(v.toInt(), 0, 2); uiApplyTheme(); }
+    else if (k == "theme") { cfg.theme = constrain(v.toInt(), 0, 3); uiApplyTheme(); }
     else if (k == "anim") cfg.anim = v.toInt();
     else if (k == "apagao") cfg.apagao = v.toInt();
     else if (k == "beep") cfg.alertBeep = v.toInt();
     else ok = false;
     if (ok) { configSave(); netRequestRefresh(); uiRequestRedraw(); Serial.printf("OK set %s\n", k.c_str()); }
-    else Serial.println("ERR key (nome, n8n, feed, token, phurl, phpass, city, mods, night, beep, theme 0|1|2, anim 0|1, apagao 0|1, ical)");
+    else Serial.println("ERR key (nome, n8n, feed, token, phurl, phpass, city, mods, night, beep, theme 0|1|2|3, anim 0|1, apagao 0|1, ical)");
   }
   else if (head == "deck") deckLine(arg);   // status from the cyberdeck host, sent every few seconds
   else if (head == "hermes") { hermesInject(arg); Serial.println("OK"); }   // test: feed a Hermes frame

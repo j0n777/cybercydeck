@@ -50,6 +50,7 @@ A mesma placa funciona de dois jeitos:
 3. **Personalize:** em **Config › Pelo celular**, leia o QR code e preencha só o que quiser: cidade, agenda (iCal),
    links RSS, Pi-hole, Home Assistant, feed. Tudo fica na placa.
 4. Escolha até 4 itens da tela inicial em **Config › Início** e os módulos em **Config › Módulos**.
+5. Tema em **Config** (toque no nome): Claro, Terminal, Terminal claro ou **Painel** (escuro, com anéis de progresso).
 
 ## Hardware
 | Peça | Observação |

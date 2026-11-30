@@ -629,8 +629,8 @@ static void handleRoot() {
   const char* names[3] = {"30 s", "60 s", "5 min"};
   for (int i = 0; i < 3; i++) h += String("<option value=") + opts[i] + (cfg.btcEvery == opts[i] ? " selected>" : ">") + names[i] + "</option>";
   h += F("</select></div></div><label for=theme>Tema</label><select id=theme name=theme>");
-  { const char* tn[3] = {"Claro", "Terminal (escuro)", "Terminal claro"};
-    for (int i = 0; i < 3; i++) h += String("<option value=") + i + (cfg.theme == i ? " selected>" : ">") + tn[i] + "</option>"; }
+  { const char* tn[4] = {"Claro", "Terminal (escuro)", "Terminal claro", "Painel (escuro)"};
+    for (int i = 0; i < 4; i++) h += String("<option value=") + i + (cfg.theme == i ? " selected>" : ">") + tn[i] + "</option>"; }
   h += String("</select><label class=chk><input type=checkbox name=anim") + (cfg.anim ? " checked" : "") + "> Efeitos animados no tema Terminal</label>";
   h += String("<label class=chk><input type=checkbox name=apagao") + (cfg.apagao ? " checked" : "") + "> Modo apagão: troca de tela quando a internet cai</label>";
   h += F("<button type=submit>Salvar na placa</button></form>"
@@ -671,7 +671,7 @@ static void handleSave() {
   take("hermes", cfg.hermesUrl); takeSecret("htok", cfg.hermesToken);
   take("mesh", cfg.meshIp); take("city", cfg.city);
   if (server.hasArg("btcev")) cfg.btcEvery = constrain(server.arg("btcev").toInt(), 30, 600);
-  if (server.hasArg("theme")) cfg.theme = constrain(server.arg("theme").toInt(), 0, 2);
+  if (server.hasArg("theme")) cfg.theme = constrain(server.arg("theme").toInt(), 0, 3);
   if (server.hasArg("opts_form")) { cfg.anim = server.hasArg("anim"); cfg.apagao = server.hasArg("apagao"); }
   if (cfg.city != oldCity) { cfg.lat = NAN; cfg.lon = NAN; ipLat = NAN; }
   configSave();
@@ -1092,6 +1092,7 @@ static void fwCheck() {
   if (fwNewer() && !wasNewer) notifyAdd(N_AGENTE, "Versão " + live.fwLatest + " disponível", "Config › toque na versão para instalar");
 }
 static void fwInstall() {
+  fwCheck();                       // the version seen hours ago may not be the latest any more
   if (!fwNewer()) return;
   String url = live.fwUrl, want = live.fwSha; want.toLowerCase();
   auto fail = [](const String& m) { logf("[net] atualização falhou: %s", m.c_str()); lock(); live.fwErr = m; live.fwProg = -1; unlock(); uiRequestRedraw(); };

@@ -83,7 +83,8 @@ jobs:
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "v$VERSION já publicada: nada a fazer"; echo "new=false" >> "$GITHUB_OUTPUT"
           else
-            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "CyberCYDeck $VERSION" --generate-notes \
+            sed "s/__VERSION__/$VERSION/g" .github/release-notes.md > /tmp/notes.md
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "CyberCYDeck $VERSION" --notes-file /tmp/notes.md --generate-notes \
               site/firmware/cybercydeck-$VERSION-ota.bin site/firmware/cybercydeck-$VERSION-full.bin site/firmware/SHA256SUMS.txt
             echo "new=true" >> "$GITHUB_OUTPUT"
           fi

@@ -645,7 +645,7 @@ static void drawBtc() {
   mini(8, "ETH", live.eth, live.ethChg);
   mini(163, "SOL", live.sol, live.solChg);
   String foot = live.btcOk ? ((live.btcBrl > 0 ? "R$ " + fmtNum(live.btcBrl, 0) + " · " : String("")) + "US$ 1 = " + fmtNum(1e8 / live.btc, 0) + " sats · " + hhmm(live.btcAt))
-                           : "Fontes: CoinGecko, mempool.space, alternative.me";
+                           : "Fontes: Binance, mempool.space, alternative.me";
   text(8, 220, foot, F_BM11, C_MUTED, C_BG);
 }
 

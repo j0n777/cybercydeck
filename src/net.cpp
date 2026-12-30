@@ -113,17 +113,35 @@ static String fngPt(const String& en) {
   return en;
 }
 
+// Binance returns ticker numbers as JSON strings; ArduinoJson's `| 0.0f` does not coerce those.
+static float jsonFloat(JsonVariantConst v) {
+  if (v.is<const char*>()) return atof(v.as<const char*>());
+  return v | 0.0f;
+}
+
 static void fetchBtc() {
-  // public, keyless APIs: CoinGecko (prices), mempool.space (fees), alternative.me (fear & greed)
+  // public, keyless APIs: Binance market data (prices), mempool.space (fees), alternative.me (fear & greed)
+  // CoinGecko (api.coingecko.com) drops TLS 1.2 on 2027-01-11; this core only speaks TLS 1.2 (mbedTLS 2.28).
+  // data-api.binance.vision keeps TLS 1.2, needs no key, and is not geo-blocked like api.binance.com.
   String b;
   JsonDocument d;
   bool any = false;
-  if (httpGet("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd,brl&include_24hr_change=true", b) &&
+  if (httpGet("https://data-api.binance.vision/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22BTCBRL%22%5D", b) &&
       !deserializeJson(d, b)) {
+    float btc = 0, btcChg = 0, eth = 0, ethChg = 0, sol = 0, solChg = 0, btcBrl = 0;
+    for (JsonObject o : d.as<JsonArray>()) {
+      const char* sym = o["symbol"] | "";
+      float px = jsonFloat(o["lastPrice"]);
+      float chg = jsonFloat(o["priceChangePercent"]);
+      if (!strcmp(sym, "BTCUSDT")) { btc = px; btcChg = chg; }
+      else if (!strcmp(sym, "ETHUSDT")) { eth = px; ethChg = chg; }
+      else if (!strcmp(sym, "SOLUSDT")) { sol = px; solChg = chg; }
+      else if (!strcmp(sym, "BTCBRL")) btcBrl = px;
+    }
     lock();
-    live.btc = d["bitcoin"]["usd"] | 0.0f; live.btcChg = d["bitcoin"]["usd_24h_change"] | 0.0f; live.btcBrl = d["bitcoin"]["brl"] | 0.0f;
-    live.eth = d["ethereum"]["usd"] | 0.0f; live.ethChg = d["ethereum"]["usd_24h_change"] | 0.0f;
-    live.sol = d["solana"]["usd"] | 0.0f; live.solChg = d["solana"]["usd_24h_change"] | 0.0f;
+    live.btc = btc; live.btcChg = btcChg; live.btcBrl = btcBrl;
+    live.eth = eth; live.ethChg = ethChg;
+    live.sol = sol; live.solChg = solChg;
     live.btcOk = live.btc > 0;
     any = live.btcOk;
     unlock();
